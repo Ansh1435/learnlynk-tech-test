@@ -1,0 +1,12 @@
+## Stripe Answer
+
+When a user chooses to pay the application fee, I first create a row in `payment_requests` with the `application_id`, amount, currency, and set the status to `pending`.  
+Then, on the backend, I call Stripe to create a Checkout Session and include the `payment_requests.id` (and `application_id`) in `client_reference_id` or `metadata`.  
+Stripe returns a `checkout_url` and `stripe_session_id`, which I store back in the same `payment_requests` row.  
+The frontend redirects the user to this Stripe checkout URL so they can complete the payment.  
+I also set up a Stripe webhook endpoint that listens for events like `checkout.session.completed`.  
+In the webhook handler, I verify the Stripe signature, read the event, and use the metadata to find the correct `payment_requests` row.  
+If the payment is successful, I update `payment_requests.status` to `paid` and store the final payment/intent IDs and any receipt URL.  
+I then update the related `applications` row (for example, mark `application_fee_status = 'paid'` or move it to the next stage).  
+If the session fails or is canceled, I update the status in `payment_requests` to `failed` or `canceled` and do not progress the application.  
+The UI always reads payment status from the database, and the database is updated only via trusted Stripe webhooks, not just front-end redirects.
